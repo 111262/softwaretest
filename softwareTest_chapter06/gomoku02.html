@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>五子棋</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "微软雅黑", sans-serif;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f5e8c7;
+            padding-top: 20px;
+        }
+
+        .game-title {
+            font-size: 32px;
+            color: #8b4513;
+            margin-bottom: 20px;
+        }
+
+        .btn-group {
+            margin-bottom: 20px;
+        }
+
+        .chess-btn {
+            padding: 10px 25px;
+            font-size: 18px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 0 10px;
+            transition: all 0.3s;
+        }
+
+        .black-btn {
+            background-color: #000;
+            color: #fff;
+        }
+
+        .white-btn {
+            background-color: #fff;
+            color: #000;
+            border: 1px solid #000;
+        }
+
+        .chess-btn.active {
+            transform: scale(1.1);
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+        }
+
+        /* 提示文字样式 */
+        .tip-text {
+            color: #8b4513;
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+
+        /* 核心：棋盘画布 - 纯坐标式布局 */
+        .chessboard {
+            position: relative;
+            width: 430px;
+            height: 430px;
+            background-color: #d2b48c;
+            border-radius: 5px;
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.2);
+            cursor: crosshair;
+        }
+
+        /* 网格线 - 绝对定位到交叉点 */
+        .grid-line {
+            position: absolute;
+            background-color: #8b4513;
+        }
+
+        .grid-line.horizontal {
+            width: 390px;   /* 14个间隔 × 30px - 左右各15px边距 */
+            height: 1px;
+            left: 20px;     /* 左边距 */
+        }
+
+        .grid-line.vertical {
+            width: 1px;
+            height: 390px;  /* 14个间隔 × 30px - 上下各15px边距 */
+            top: 20px;      /* 上边距 */
+        }
+
+        /* 棋子 - 绝对定位到交叉点中心 */
+        .chess {
+            position: absolute;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+            z-index: 10;
+            /* 核心：通过计算定位到交叉点中心 */
+            margin-left: -13px;
+            margin-top: -13px;
+        }
+
+        .chess.black {
+            background-color: #000;
+        }
+
+        .chess.white {
+            background-color: #fff;
+            border: 1px solid #ccc;
+        }
+
+        .result-modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: #fff;
+            padding: 30px 50px;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            font-size: 24px;
+            color: #8b4513;
+            display: none;
+            z-index: 100;
+        }
+
+        .restart-btn {
+            margin-top: 20px;
+            padding: 8px 20px;
+            font-size: 18px;
+            background-color: #8b4513;
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+<h1 class="game-title">五子棋（交叉点落子+交替选棋）</h1>
+<!-- 新增提示文字 -->
+<div class="tip-text" id="tipText">请先选择黑棋或白棋落子</div>
+<div class="btn-group">
+    <button class="chess-btn black-btn" id="blackSelect">选择黑棋</button>
+    <button class="chess-btn white-btn" id="whiteSelect">选择白棋</button>
+</div>
+<div class="chessboard" id="chessboard"></div>
+<div class="result-modal" id="resultModal">
+    <div id="resultText"></div>
+    <button class="restart-btn" id="restartBtn">重新开始</button>
+</div>
+
+<script>
+    // 全局配置
+    const chessboard = document.getElementById('chessboard');
+    const blackSelect = document.getElementById('blackSelect');
+    const whiteSelect = document.getElementById('whiteSelect');
+    const resultModal = document.getElementById('resultModal');
+    const resultText = document.getElementById('resultText');
+    const restartBtn = document.getElementById('restartBtn');
+    const tipText = document.getElementById('tipText'); // 提示文字
+
+    // 核心参数
+    const POINT_COUNT = 15;    // 每行/列交叉点数量
+    const POINT_SPACING = 30;  // 交叉点间距（px）
+    const BOARD_MARGIN = 20;   // 棋盘边距（px）
+    const CHESS_SIZE = 26;     // 棋子直径（px）
+
+    // 棋盘数据：0=空，1=黑棋，2=白棋
+    let boardData = Array(POINT_COUNT).fill().map(() => Array(POINT_COUNT).fill(0));
+    let currentChess = 0;      // 1=黑，2=白，0=未选择
+    let gameOver = false;
+
+    // 初始化棋盘：绘制网格线
+    function initBoard() {
+        // 清空棋盘
+        chessboard.innerHTML = '';
+        boardData = Array(POINT_COUNT).fill().map(() => Array(POINT_COUNT).fill(0));
+        gameOver = false;
+        currentChess = 0;
+        blackSelect.classList.remove('active');
+        whiteSelect.classList.remove('active');
+        tipText.textContent = "请先选择黑棋或白棋落子"; // 重置提示
+
+        // 绘制横线（15条，对应15个纵向交叉点）
+        for (let y = 0; y < POINT_COUNT; y++) {
+            const line = document.createElement('div');
+            line.className = 'grid-line horizontal';
+            line.style.top = `${BOARD_MARGIN + y * POINT_SPACING}px`;
+            chessboard.appendChild(line);
+        }
+
+        // 绘制竖线（15条，对应15个横向交叉点）
+        for (let x = 0; x < POINT_COUNT; x++) {
+            const line = document.createElement('div');
+            line.className = 'grid-line vertical';
+            line.style.left = `${BOARD_MARGIN + x * POINT_SPACING}px`;
+            chessboard.appendChild(line);
+        }
+
+        // 绑定棋盘点击事件（核心：计算点击位置对应的交叉点）
+        chessboard.addEventListener('click', handleBoardClick);
+    }
+
+    // 选择棋子
+    blackSelect.addEventListener('click', () => {
+        if (!gameOver) {
+            currentChess = 1;
+            blackSelect.classList.add('active');
+            whiteSelect.classList.remove('active');
+            tipText.textContent = "已选择黑棋，请点击棋盘落子"; // 更新提示
+        }
+    });
+
+    whiteSelect.addEventListener('click', () => {
+        if (!gameOver) {
+            currentChess = 2;
+            whiteSelect.classList.add('active');
+            blackSelect.classList.remove('active');
+            tipText.textContent = "已选择白棋，请点击棋盘落子"; // 更新提示
+        }
+    });
+
+    // 处理棋盘点击：计算交叉点坐标
+    function handleBoardClick(e) {
+        if (gameOver || currentChess === 0) {
+            if (currentChess === 0) {
+                tipText.textContent = "请先选择黑棋或白棋再落子！"; // 提示未选棋
+            }
+            return;
+        }
+
+        // 获取点击位置相对于棋盘的坐标
+        const rect = chessboard.getBoundingClientRect();
+        const clickX = e.clientX - rect.left;
+        const clickY = e.clientY - rect.top;
+
+        // 计算最近的交叉点（四舍五入）
+        const gridX = Math.round((clickX - BOARD_MARGIN) / POINT_SPACING);
+        const gridY = Math.round((clickY - BOARD_MARGIN) / POINT_SPACING);
+
+        // 边界校验
+        if (gridX < 0 || gridX >= POINT_COUNT || gridY < 0 || gridY >= POINT_COUNT) return;
+        // 检查是否已有棋子
+        if (boardData[gridY][gridX] !== 0) {
+            tipText.textContent = "该位置已有棋子，请选择其他位置！"; // 提示重复落子
+            return;
+        }
+
+        // 落子
+        placeChess(gridX, gridY);
+    }
+
+    // 落子：绝对定位到交叉点中心 + 落子后重置选棋状态
+    function placeChess(gridX, gridY) {
+        // 更新数据
+        boardData[gridY][gridX] = currentChess;
+
+        // 创建棋子元素
+        const chess = document.createElement('div');
+        chess.className = `chess ${currentChess === 1 ? 'black' : 'white'}`;
+
+        // 核心定位公式：交叉点坐标 = 边距 + 格子数 × 间距
+        chess.style.left = `${BOARD_MARGIN + gridX * POINT_SPACING}px`;
+        chess.style.top = `${BOARD_MARGIN + gridY * POINT_SPACING}px`;
+
+        chessboard.appendChild(chess);
+
+        // 检查是否获胜
+        if (checkWin(gridX, gridY)) {
+            gameOver = true;
+            resultText.textContent = `${currentChess === 1 ? '黑棋' : '白棋'}获胜！`;
+            resultModal.style.display = 'block';
+            tipText.textContent = `${currentChess === 1 ? '黑棋' : '白棋'}获胜！游戏结束`;
+            // 取消点击事件
+            chessboard.removeEventListener('click', handleBoardClick);
+        } else {
+            // 核心修改：落子后重置选棋状态（避免连下）
+            currentChess = 0;
+            blackSelect.classList.remove('active');
+            whiteSelect.classList.remove('active');
+            tipText.textContent = "落子成功，请重新选择黑棋或白棋继续"; // 提示重新选棋
+        }
+    }
+
+    // 胜负判断（五子连珠检测）
+    function checkWin(x, y) {
+        const type = boardData[y][x];
+        // 四个方向：水平、垂直、左斜、右斜
+        const directions = [
+            [ [1,0], [-1,0] ],   // 水平
+            [ [0,1], [0,-1] ],   // 垂直
+            [ [1,1], [-1,-1] ],  // 左上-右下
+            [ [1,-1], [-1,1] ]   // 右上-左下
+        ];
+
+        for (const [dir1, dir2] of directions) {
+            let count = 1;
+            // 方向1计数
+            count += countSame(x, y, dir1[0], dir1[1], type);
+            // 方向2计数
+            count += countSame(x, y, dir2[0], dir2[1], type);
+            if (count >= 6) return true;
+        }
+        return false;
+    }
+
+    // 统计同方向同色棋子数量
+    function countSame(x, y, dx, dy, type) {
+        let count = 0;
+        let nx = x + dx;
+        let ny = y + dy;
+        while (nx >= 0 && nx < POINT_COUNT && ny >= 0 && ny < POINT_COUNT && boardData[ny][nx] === type) {
+            count++;
+            nx += dx;
+            ny += dy;
+        }
+        return count;
+    }
+
+    // 重新开始游戏
+    restartBtn.addEventListener('click', () => {
+        resultModal.style.display = 'none';
+        initBoard();
+    });
+
+    // 初始化
+    initBoard();
+</script>
+</body>
+</html>

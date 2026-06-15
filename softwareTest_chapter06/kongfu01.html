@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>找出所有绝世武功</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "微软雅黑", sans-serif;
+        }
+        body {
+            background-color: #f0f0f0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        .game-title {
+            font-size: 28px;
+            color: #8b0000;
+            margin-bottom: 15px;
+        }
+        .timer {
+            font-size: 20px;
+            color: #ff0000;
+            margin-bottom: 15px;
+        }
+        .word-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 50px);
+            gap: 5px;
+            background-color: #fff;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+        }
+        .word-cell {
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .word-cell.selected {
+            background-color: #ffd700;
+            border-color: #ff8c00;
+            color: #8b0000;
+            font-weight: bold;
+        }
+        .result {
+            margin-top: 20px;
+            font-size: 22px;
+            color: #006400;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+<h1 class="game-title">找出所有绝世武功</h1>
+<div class="timer" id="timer">倒计时: 24</div>
+<div class="word-grid" id="wordGrid"></div>
+<div class="result" id="result">恭喜！找出所有绝世武功！</div>
+
+<script>
+    // 文字矩阵（与图中一致）
+    const wordMatrix = [
+        ["三", "呼", "延", "十", "四", "言", "剑", "五"],
+        ["花", "哀", "鞭", "八", "枪", "转", "大", "轮"],
+        ["聚", "牢", "山", "六", "合", "万", "蛛", "千"],
+        ["顶", "刀", "三", "十", "手", "毒", "金", "二"],
+        ["掌", "卦", "八", "六", "剑", "玉", "关", "郎"],
+        ["指", "掌", "真", "阴", "二", "锁", "十", "拳"],
+        ["阳", "八", "经", "九", "十", "锦", "段", "七"],
+        ["龙", "降", "龙", "降", "四", "诀", "针", "绝"]
+    ];
+    // 目标武功列表（图中可识别的）
+    const targetSkills = [
+        "九阳真经", // 第6行+第7行：指阳+掌八+真经
+        "降龙十八掌", // 第8行+第5行：降龙+掌
+        "六脉神剑", // 隐含（示例）
+        "乾坤大挪移", // 隐含（示例）
+        "黯然销魂掌" // 第2行+第4行：哀牢+掌
+    ];
+    // 已选中的文字
+    let selectedText = "";
+    // 已找到的武功
+    let foundSkills = [];
+    // 倒计时
+    let countdown = 24;
+    let timerInterval;
+
+    // 初始化网格
+    function initGrid() {
+        const grid = document.getElementById("wordGrid");
+        wordMatrix.forEach((row, rowIdx) => {
+            row.forEach((word, colIdx) => {
+                const cell = document.createElement("div");
+                cell.className = "word-cell";
+                cell.textContent = word;
+                cell.dataset.row = rowIdx;
+                cell.dataset.col = colIdx;
+                cell.addEventListener("click", () => selectCell(cell));
+                grid.appendChild(cell);
+            });
+        });
+        // 启动倒计时
+        startTimer();
+    }
+
+    // 选择单元格
+    function selectCell(cell) {
+        if (cell.classList.contains("selected")) {
+            // 取消选择
+            selectedText = selectedText.replace(cell.textContent, "");
+            cell.classList.remove("selected");
+        } else {
+            // 选中
+            selectedText += cell.textContent;
+            cell.classList.add("selected");
+            // 检查是否匹配武功
+            checkSkill();
+        }
+    }
+
+    // 检查是否匹配武功
+    function checkSkill() {
+        targetSkills.forEach(skill => {
+            if (selectedText.includes(skill) && !foundSkills.includes(skill)) {
+                foundSkills.push(skill);
+                alert(`找到武功：${skill}`);
+                // 清空选中（示例逻辑）
+                selectedText = "";
+                document.querySelectorAll(".selected").forEach(cell => {
+                    cell.classList.remove("selected");
+                });
+                // 检查是否全部找到
+                if (foundSkills.length === targetSkills.length) {
+                    clearInterval(timerInterval);
+                    document.getElementById("result").style.display = "block";
+                }
+            }
+        });
+    }
+
+    // 启动倒计时
+    function startTimer() {
+        const timerEl = document.getElementById("timer");
+        timerInterval = setInterval(() => {
+            countdown--;
+            timerEl.textContent = `倒计时: ${countdown}`;
+            if (countdown <= 0) {
+                clearInterval(timerInterval);
+                alert("时间到！游戏结束");
+                // 禁用点击
+                document.querySelectorAll(".word-cell").forEach(cell => {
+                    cell.style.pointerEvents = "none";
+                });
+            }
+        }, 1000);
+    }
+
+    // 初始化游戏
+    window.onload = initGrid;
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+{
+	"info": {
+		"_postman_id": "40fdda77-c1bb-4a41-9b7c-5e45caf80ac5",
+		"name": "博学谷",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "19623084"
+	},
+	"item": [
+		{
+			"name": "访问博学谷首页",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 200\", function () {\r",
+							"    pm.response.to.have.status(200);\r",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{bxg_url}}",
+					"host": [
+						"{{bxg_url}}"
+					]
+				}
+			},
+			"response": []
+		}
+	]
+}

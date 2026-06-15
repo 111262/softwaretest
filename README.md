@@ -1,0 +1,1 @@
+把softwareTest_learn文件夹拖入到idea中打开

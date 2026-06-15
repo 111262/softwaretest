@@ -1,0 +1,35 @@
+# ignore this file
+
+# macos
+.DS_Store
+*/.DS_Store
+
+# idea
+/.idea/
+.idea/
+.idea
+/.mvn/
+.mvn/
+.mvn
+target/
+softwareTest_learn.iml
+
+
+# output
+/output/
+output/
+output
+out/
+
+# jmeter
+jmeter.log
+
+# node
+/node_modules/
+node_modules/
+node_modules
+package.json
+package-lock.json
+
+# pyc
+*.pyc
